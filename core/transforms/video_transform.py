@@ -11,6 +11,8 @@ from torchvision.utils import draw_bounding_boxes
 
 from core.transforms.image_transform import ImageTransform
 
+import pdb
+
 logger = getLogger()
 
 
@@ -115,12 +117,12 @@ class VideoTransform(ImageTransform):
         if len(all_pos) > max_frames:
             sample_idxs = self.uniform_sample(len(all_pos), max_frames)
             sample_pos = [all_pos[i] for i in sample_idxs]
-        elif len(all_pos) < max_frames:
-            total_clip_frames = end_frame - start_frame + 1
-            if total_clip_frames < max_frames:
-                max_frames = total_clip_frames
-            sample_idxs = self.uniform_sample(total_clip_frames, max_frames)
-            sample_pos = [start_frame + idx for idx in sample_idxs]
+        # elif len(all_pos) < max_frames:
+        #     total_clip_frames = end_frame - start_frame + 1
+        #     if total_clip_frames < max_frames:
+        #         max_frames = total_clip_frames
+        #     sample_idxs = self.uniform_sample(total_clip_frames, max_frames)
+        #     sample_pos = [start_frame + idx for idx in sample_idxs]
         else:
             sample_pos = all_pos
 
