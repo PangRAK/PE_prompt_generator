@@ -48,6 +48,50 @@ def sliding_window_indices(num_frames: int,
         windows.append(idxs)
     return windows
 
+def load_text_feature(json_path, target_class=None):
+    """
+    loads prompts and features from json_path, optionally filtering by target_class list
+    
+    Notes:
+        model: PE-Core-L14-336
+    
+        class:
+            0: normal
+            1: falldown
+            2: fire
+            3: smoke
+        
+        usage:
+            class_list, prompt_list, text_features = load_text_feature(json_path, target_class=[0,1,2,3])
+            text_features = text_features.cuda()
+
+    Args:
+        json_path (str): path to json file containing items with keys 'class', 'prompt', 'feature'
+        target_class (list[int], optional): list of class ids to keep. if None or empty, all are returned
+
+    Returns:
+        class_list (np.ndarray): array of kept class ids
+        prompt_list (np.ndarray): array of kept prompts
+        text_features (torch.Tensor): tensor of kept features
+    """
+    # load all entries
+    with open(json_path, 'r', encoding='utf-8') as f:
+        items = json.load(f)
+
+    # if target_class is provided and non-empty, filter
+    if target_class:
+        items = [it for it in items if it['class'] in target_class]
+
+    # extract arrays
+    class_list    = np.array([it['class']   for it in items])
+    prompt_list   = np.array([it['prompt']  for it in items])
+    features_list = [it['feature'] for it in items]
+
+    # convert to tensor
+    text_features = torch.tensor(features_list, dtype=torch.float32)
+
+    return class_list, prompt_list, text_features
+
 
 def sliding_window_features(feats: torch.Tensor,
                             window_size: int,
@@ -296,6 +340,7 @@ def draw(visual_img, prompt_list, class_list, text_probs, output_path=None):
         img = Image.fromarray(visual_img.astype('uint8'))
     else:
         img = visual_img.copy()
+    # img = img.convert('RGB')
 
     draw_ctx = ImageDraw.Draw(img)
     w, h = img.size
