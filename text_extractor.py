@@ -6,6 +6,10 @@ import core.vision_encoder.transforms as transforms
 import json
 import time
 
+import pdb
+
+from pia.ai.tasks.T2VRet.base import T2VRetConfig
+from pia.model import PiaTorchModel
 
 def main():
     # parse arguments
@@ -45,8 +49,22 @@ def main():
 
     # initialize model and tokenizer
     print("loading CLIP model and tokenizer...")
-    model = pe.CLIP.from_config("PE-Core-L14-336", pretrained=True).to(device)
-    tokenizer = transforms.get_text_tokenizer(model.context_length)
+    model_config = T2VRetConfig(
+        use_half_precision=False,
+        model_path=None,  # TODO : None 아니면 에러남
+        device="cuda",
+        tile_config=None,
+        model_name="PE-Core-L14-336",
+        temporal_size=1,
+        img_size=[None, None],
+    )
+    model = PiaTorchModel(
+        target_task="RET",
+        target_model="PerceptionEncoder",
+        config=model_config,
+    )
+    # model = pe.CLIP.from_config("PE-Core-L14-336", pretrained=True).to(device)
+    # tokenizer = transforms.get_text_tokenizer(model.model.context_length)
 
     # prepare for batched extraction
     data_list = []
@@ -62,12 +80,10 @@ def main():
         batch_classes = classes[start_idx:end_idx]
 
         print(f" processing batch {batch_idx + 1}/{num_batches} ({start_idx}:{end_idx})...")
-        # tokenize batch
-        text_tokens = tokenizer(batch_prompts).to(device)
 
         # extract and normalize features
         with torch.no_grad():
-            text_features = model(text=text_tokens)[1]
+            text_features = model(text=batch_prompts)
             text_features = text_features / text_features.norm(dim=-1, keepdim=True)
 
         # collect results

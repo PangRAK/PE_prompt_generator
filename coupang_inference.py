@@ -91,6 +91,7 @@ def main(
     #     text_features = [item['feature'] for item in prompt_info_list]
     #     text_features = torch.tensor(text_features).cuda()
     class_list, prompt_list, text_features = utils.load_text_feature(text_json_path)
+    # class_list, prompt_list, text_features = utils.load_text_feature(text_json_path, [0,1])
     text_features = text_features.cuda()
     
     # ouput folder
@@ -117,7 +118,10 @@ def main(
         fps = vid.get(cv2.CAP_PROP_FPS)
         sampling_fps = fps
         max_frames = int(vid.get(cv2.CAP_PROP_FRAME_COUNT))
-        video_length = max_frames / fps
+        try:
+            video_length = max_frames / fps
+        except:
+            continue
         video_sec = round(video_length)
 
         video_maker = utils.VideoFromPIL(output_path = os.path.join(output_path, 'inference', os.path.basename(video_file)),
@@ -128,16 +132,20 @@ def main(
         # time_sequence = np.arange(0, len(frames))
         # time_sequence = np.arange(0, video_sec)
         # for t in time_sequence:
-        t = -1
+        frame_interval = 3
+        t = 0
         while True:
             t += 1
             preprocess_s_time = time.time()
             ret, frame = vid.read()
             if ret : 
                 transformed = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                # transformed = cv2.GaussianBlur(transformed, (5, 5), 0)
             else : 
                 break
             try:
+                if t % frame_interval != 0:
+                    continue
                 # transformed, (w, h) = utils.video_transform(frames[t:t+1], VideoTransform)
                 # transformed = transformed.cuda()
                 
@@ -158,7 +166,6 @@ def main(
             inference_s_time = time.time()
             # with torch.no_grad():
             # with torch.no_grad(), torch.autocast("cuda"):
-            
             image_features = model(video=image_input)
             image_features = image_features / image_features.norm(dim=-1)
             # image_features, _, logit_scale = model(image=image_input)
@@ -211,12 +218,15 @@ def main(
             print("==============================")
             print(f"File                : {video_file}")
             print(f"FPS                 : {fps}")
+            print(f"Frame interval      : {frame_interval}")
+            print(f"Number of prompts   : {len(text_features)}")
             print(f"Time                : {t}/{max_frames} sec")
             print(f"Pre-processing time : {preprocess_e_time - preprocess_s_time:.3f} sec")
             print(f"Inference time      : {inference_e_time - inference_s_time:.3f} sec")
             print(f"Total time          : {inference_e_time - preprocess_s_time:.3f} sec")
             print(f"Result              : {class_name}")
             print("==============================")
+            
             
 
         if show_video:
