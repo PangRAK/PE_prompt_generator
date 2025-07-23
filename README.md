@@ -23,7 +23,7 @@ pip install -e .
 cd ..
 ```
 
-First, install the requirements
+Second, install the requirements
 ```bash
 cd perception_models
 pip install -r requirements.txt
