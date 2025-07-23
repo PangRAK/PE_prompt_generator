@@ -14,12 +14,19 @@
 
 ## Installation
 
-First, clone the required dependency repository:
 
+First, clone the required dependency repository:
 ```bash
 git clone https://github.com/TeamPIA/Package-Common-AI-pia_ai_package.git
 cd pia_ai_package
 pip install -e .
+cd ..
+```
+
+First, install the requirements
+```bash
+cd perception_models
+pip install -r requirements.txt
 ```
 
 ## Usage Example
