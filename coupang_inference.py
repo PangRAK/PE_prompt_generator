@@ -45,7 +45,7 @@ def main(
         window_size,
         interval,
         stride,
-        queue_size, alarm_duration_threshold, input_fps,
+        queue_size, alarm_duration_threshold, model_input_fps, save_speed,
         output_path,
         split,
         show_video
@@ -107,13 +107,13 @@ def main(
             continue
         duration_sec = max_frames / orig_fps
 
-        count = input_fps * int(max_frames / orig_fps)
+        count = model_input_fps * int(max_frames / orig_fps)
         frame_indices = np.linspace(0, max_frames - 1, count, endpoint=True).astype(int)
         print(frame_indices)
 
         video_maker = utils.VideoFromPIL(
             output_path=os.path.join(output_path, 'inference', os.path.basename(video_file)),
-            fps=input_fps
+            model_input_fps=model_input_fps, save_speed=save_speed
         )
         to_pil_image = torchvision.transforms.ToPILImage()
         
@@ -226,7 +226,8 @@ if __name__ == '__main__':
     parser.add_argument('-q', '--queue_size', type=int, default=4)
     # 추가
     parser.add_argument('-a', '--alarm_duration_threshold', type=int, default=2)
-    parser.add_argument('-i', '--input_fps', type=int, default=2)
+    parser.add_argument('-i', '--model_input_fps', type=int, default=2)
+    parser.add_argument('-ss', '--save_speed', type=float, default=2)
     parser.add_argument('-t', '--text_json_path', type=str, default='./data/text_features.json')
 
     parser.add_argument('-c', '--category', required=True)
@@ -240,7 +241,7 @@ if __name__ == '__main__':
         class_dict=class_dict,
         top_k=args.topk,
         window_size=3, interval=1, stride=1,
-        queue_size=args.queue_size, alarm_duration_threshold=args.alarm_duration_threshold, input_fps=args.input_fps,
+        queue_size=args.queue_size, alarm_duration_threshold=args.alarm_duration_threshold, model_input_fps=args.model_input_fps, save_speed=args.save_speed,
         output_path=os.path.join(args.output_path, f"{args.category}_{args.detail}"),
         split=(1, 1), show_video=args.save_video
     )
