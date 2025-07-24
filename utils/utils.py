@@ -7,7 +7,6 @@ import numpy as np
 import torch
 from PIL import Image, ImageDraw, ImageFont
 
-
 def load_text_feature(json_path, target_class=None):
     """
     Load prompts and features from a JSON file, optionally filtering by target_class.
@@ -56,7 +55,6 @@ def get_video_files(folder_path: str, extensions: tuple[str, ...] = ('.mp4', '.a
         video_files.extend(glob.glob(os.path.join(folder_path, f'*{ext}')))
     return video_files
 
-
 def interpolate_missing_frames(data: dict, fps: float, max_frame: int) -> dict:
     """
     Fill missing frame entries by forward/backward fill based on original fps.
@@ -70,7 +68,6 @@ def interpolate_missing_frames(data: dict, fps: float, max_frame: int) -> dict:
     df_interp = df_interp[:max_frame]
     return df_interp.to_dict(orient='list')
 
-
 def save_config(config: dict, output_path: str):
     """
     Save configuration dict as a JSON file.
@@ -78,7 +75,6 @@ def save_config(config: dict, output_path: str):
     os.makedirs(os.path.dirname(output_path + '.json'), exist_ok=True)
     with open(output_path + '.json', 'w', encoding='utf-8') as f:
         json.dump(config, f, indent=4, ensure_ascii=False)
-
 
 def save_model_output(output: dict, output_path: str):
     """
@@ -88,16 +84,16 @@ def save_model_output(output: dict, output_path: str):
     df = pd.DataFrame.from_dict(output)
     df.to_csv(output_path + '.csv', index=False)
 
-
 class VideoFromPIL:
     """
     Accumulate PIL images and save as a video at a specified fps.
     """
-    def __init__(self, output_path: str, fps: int = 2):
+    def __init__(self, output_path: str, model_input_fps: int = 2, save_speed: float = 1):
         self.output_path = output_path
-        self.fps = fps
+        self.model_input_fps = model_input_fps
         self.frames = []
         self.size = None
+        self.save_speed = save_speed
 
     def add_frame(self, pil_image: Image.Image):
         if self.size is None:
@@ -111,13 +107,13 @@ class VideoFromPIL:
             raise RuntimeError('No frames to save.')
         width, height = self.size
         fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-        out = cv2.VideoWriter(self.output_path, fourcc, self.fps, (width, height))
+        out = cv2.VideoWriter(self.output_path, fourcc, self.model_input_fps * self.save_speed, (width, height))
         for img in self.frames:
             frame = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
             out.write(frame)
         out.release()
 
-
+# frame 시각화
 def draw(
     visual_img: Image.Image,
     prompt_list, class_list, text_probs,
@@ -134,6 +130,7 @@ def draw(
     draw_ctx = ImageDraw.Draw(img)
     w, h = img.size
 
+    # sliding queue 구조 시각화
     if dq_state is not None and queue_size is not None:
         font_q = ImageFont.truetype('./utils/arial.ttf', size=int(h/40))
         y0 = 5
@@ -153,6 +150,7 @@ def draw(
     y = padding
     color_map = {0: (255,255,255), 1: (0,255,0), 2: (255,0,0), 3: (0,0,255), 4: (210,105,30)}
 
+    # topk 텍스트 시각화
     for desc, prob, cls in sorted_items:
         text = f"{desc}: {prob:.4f}"
         bbox = draw_ctx.textbbox((0, 0), text, font=font)
@@ -162,18 +160,7 @@ def draw(
         draw_ctx.text((x, y), text, font=font, fill=color_map.get(cls, (255,255,255)))
         y += text_h + 5
     
-#    if len(predicts) != 0:
-#        label_map = {0: 'normal', 1:'falldown', 2:'fire', 3:'smoke', 4:'smoking'}
-        
-        # label = label_map.get(pred_class, '')
-#        label_text = " ".join(label_map[idx] for idx in predicts)
-        
-#        bbox = draw_ctx.textbbox((0, 0), label_text, font=font)
-#        text_w, text_h = bbox[2] - bbox[0], bbox[3] - bbox[1]
-#        pad = 4
-#        draw_ctx.rectangle([0, h-text_h-2*pad, text_w+2*pad, h], fill="red")
-#        draw_ctx.text((pad, h-text_h-pad), label_text, fill=(255,255,255), font=font)
-
+    # 카테고리 알림 및 테두리 시각화
     if len(alarms) != 0:
         border = int(h/120)
         for i in range(border):
