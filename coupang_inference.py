@@ -53,7 +53,7 @@ def main(
         show_video,
         args
     ):
-s
+
     model_config = T2VRetConfig(
         use_half_precision=False,
         model_path=None,
