@@ -408,7 +408,7 @@ if __name__ == "__main__":
     # video_path = "/workspace/nas_192/Coupang/falldown/fixed_videos"
     
     text_json_path = "./data/text_features.json"
-    visual_json_path = "./data/visual_features.json"
+    visual_json_path = "./data/image_features.json"
     top_k=int(args.topk)
     window_size = 3     # 윈도우 사이즈(초)
     interval = 1        # 윈도우 내에서 샘플링 수

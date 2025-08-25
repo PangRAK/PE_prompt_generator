@@ -5,11 +5,7 @@ import core.vision_encoder.pe as pe
 import core.vision_encoder.transforms as transforms
 import json
 import time
-
 import pdb
-
-from pia.ai.tasks.T2VRet.base import T2VRetConfig
-from pia.model import PiaTorchModel
 
 def main():
     # parse arguments
@@ -46,25 +42,12 @@ def main():
     df = pd.read_csv(csv_path, encoding='cp1252')
     prompts = df['prompt'].tolist()
     classes = df['class'].tolist()
+    IDs = df['ID'].tolist()
 
     # initialize model and tokenizer
     print("loading CLIP model and tokenizer...")
-    model_config = T2VRetConfig(
-        use_half_precision=False,
-        model_path=None,  # TODO : None 아니면 에러남
-        device="cuda",
-        tile_config=None,
-        model_name="PE-Core-L14-336",
-        temporal_size=1,
-        img_size=[None, None],
-    )
-    model = PiaTorchModel(
-        target_task="RET",
-        target_model="PerceptionEncoder",
-        config=model_config,
-    )
-    # model = pe.CLIP.from_config("PE-Core-L14-336", pretrained=True).to(device)
-    # tokenizer = transforms.get_text_tokenizer(model.model.context_length)
+    model = pe.CLIP.from_config("PE-Core-L14-336", pretrained=True).to(device)
+    tokenizer = transforms.get_text_tokenizer(model.context_length)
 
     # prepare for batched extraction
     data_list = []
@@ -78,19 +61,23 @@ def main():
         end_idx = min(start_idx + batch_size, total)
         batch_prompts = prompts[start_idx:end_idx]
         batch_classes = classes[start_idx:end_idx]
+        batch_IDs = IDs[start_idx:end_idx]
 
         print(f" processing batch {batch_idx + 1}/{num_batches} ({start_idx}:{end_idx})...")
+        # tokenize batch
+        text_tokens = tokenizer(batch_prompts).to(device)
 
         # extract and normalize features
         with torch.no_grad():
-            text_features = model(text=batch_prompts)
+            text_features = model(text=text_tokens)[1]
             text_features = text_features / text_features.norm(dim=-1, keepdim=True)
 
         # collect results
-        for cls, prompt, feat in zip(batch_classes, batch_prompts, text_features.cpu().tolist()):
+        for cls, prompt, feat, ID in zip(batch_classes, batch_prompts, text_features.cpu().tolist(), batch_IDs):
             data_list.append({
                 "class": cls,
                 "prompt": prompt,
+                "ID": ID,
                 "feature": feat
             })
 
@@ -107,3 +94,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
+# python /workspace/cheeun/bce5180/repo/perception_models/text_extractor.py \
+#  --csv_path /workspace/cheeun/bce5180/repo/perception_models/data/prompts_all_v3_7.csv \
+#  --output_json ./data/prompts_all_v3_7.json \
+#  --batch_size 1000

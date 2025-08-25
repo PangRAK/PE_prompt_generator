@@ -19,12 +19,14 @@ def load_text_feature(json_path, target_class=None):
     if target_class:
         items = [it for it in items if it['class'] in target_class]
 
+    # ID 추가
+    ID_list = np.array([it['ID'] for it in items])
     class_list = np.array([it['class'] for it in items])
     prompt_list = np.array([it['prompt'] for it in items])
     features_list = [it['feature'] for it in items]
 
     text_features = torch.tensor(features_list, dtype=torch.float32)
-    return class_list, prompt_list, text_features
+    return ID_list, class_list, prompt_list, text_features
 
 
 def sliding_window_indices(num_frames: int, window_size: int, interval: int, stride: int) -> list[list[int]]:
@@ -121,7 +123,8 @@ def draw(
     alarms: list[int] = None,
     dq_state: dict[int,int] = None,
     queue_size: int = None,
-    output_path=None
+    output_path=None,
+    show_prompt=False
 ) -> Image.Image:
     """
     Draw top prompts, predictions, sliding-queue state, and alarms on a PIL image.
@@ -131,15 +134,16 @@ def draw(
     w, h = img.size
 
     # sliding queue 구조 시각화
-    if dq_state is not None and queue_size is not None:
-        font_q = ImageFont.truetype('./utils/arial.ttf', size=int(h/40))
-        y0 = 5
-        for cat, count in dq_state.items():
-            label = {0:'normal',1:'falldown',2:'fire',3:'smoke',4:'smoking'}.get(cat, 'unknown')
-            text = f"{label}:{count}/{queue_size}"
-            draw_ctx.text((5, y0), text, font=font_q, fill=(255,255,0))
-            bbox_q = draw_ctx.textbbox((5, y0), text, font=font_q)
-            y0 += (bbox_q[3] - bbox_q[1]) + 2
+    if show_prompt:
+        if dq_state is not None and queue_size is not None:
+            font_q = ImageFont.truetype('./utils/arial.ttf', size=int(h/40))
+            y0 = 5
+            for cat, count in dq_state.items():
+                label = {0:'normal',1:'falldown',2:'fire',3:'smoke',4:'smoking'}.get(cat, 'unknown')
+                text = f"{label}:{count}/{queue_size}"
+                draw_ctx.text((5, y0), text, font=font_q, fill=(255,255,0))
+                bbox_q = draw_ctx.textbbox((5, y0), text, font=font_q)
+                y0 += (bbox_q[3] - bbox_q[1]) + 2
 
     probs = text_probs.detach().cpu().numpy()
     idxs = probs.argsort()[::-1]
@@ -150,16 +154,17 @@ def draw(
     y = padding
     color_map = {0: (255,255,255), 1: (0,255,0), 2: (255,0,0), 3: (0,0,255), 4: (210,105,30)}
 
-    # topk 텍스트 시각화
-    for desc, prob, cls in sorted_items:
-        text = f"{desc}: {prob:.4f}"
-        bbox = draw_ctx.textbbox((0, 0), text, font=font)
-        text_w, text_h = bbox[2] - bbox[0], bbox[3] - bbox[1]
-        x = w - padding - text_w
-        draw_ctx.rectangle([x, y, x+text_w, y+text_h], fill=(0,0,0))
-        draw_ctx.text((x, y), text, font=font, fill=color_map.get(cls, (255,255,255)))
-        y += text_h + 5
-    
+    if show_prompt:
+        # topk 텍스트 시각화
+        for desc, prob, cls in sorted_items:
+            text = f"{desc}: {prob:.4f}"
+            bbox = draw_ctx.textbbox((0, 0), text, font=font)
+            text_w, text_h = bbox[2] - bbox[0], bbox[3] - bbox[1]
+            x = w - padding - text_w
+            draw_ctx.rectangle([x, y, x+text_w, y+text_h], fill=(0,0,0))
+            draw_ctx.text((x, y), text, font=font, fill=color_map.get(cls, (255,255,255)))
+            y += text_h + 5
+        
     # 카테고리 알림 및 테두리 시각화
     if len(alarms) != 0:
         border = int(h/120)

@@ -99,7 +99,7 @@ if __name__ == '__main__':
     )
     p.add_argument(
         '--output_json', '-o',
-        default='features.json',
+        default='./data/image_features.json',
         help='output json path'
     )
     args = p.parse_args()

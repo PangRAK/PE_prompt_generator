@@ -53,6 +53,7 @@ class PEConfig:
 
     use_ln_pre: bool = True
     use_ln_post: bool = True
+    split_qkv: bool = False
 
 
 @dataclass
@@ -118,6 +119,21 @@ PE_TEXT_CONFIG["PE-Core-L14-336"] = PETextConfig(
     layers=24,
     output_dim=1024
 )
+
+
+PE_VISION_CONFIG["PE-Core-L14-336-splitqkv"] = PEConfig(
+    image_size=336,
+    patch_size=14,
+    width=1024,
+    layers=24,
+    heads=16,
+    mlp_ratio=4.0,
+    pool_type="attn",
+    output_dim=1024,
+    use_cls_token=True,
+    split_qkv=True
+)
+PE_TEXT_CONFIG["PE-Core-L14-336-splitqkv"] = PE_TEXT_CONFIG["PE-Core-L14-336"]
 
 
 PE_VISION_CONFIG["PE-Core-B16-224"] = PEConfig(

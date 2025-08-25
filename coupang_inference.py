@@ -19,6 +19,8 @@ import core.vision_encoder.transforms as transforms
 from pia.ai.tasks.T2VRet.base import T2VRetConfig
 from pia.model import PiaTorchModel
 
+import pdb
+
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 class PEEventStateManager:
@@ -48,7 +50,8 @@ def main(
         queue_size, alarm_duration_threshold, model_input_fps, save_speed,
         output_path,
         split,
-        show_video
+        show_video,
+        args
     ):
 
     model_config = T2VRetConfig(
@@ -71,7 +74,7 @@ def main(
     tokenizer = transforms.get_text_tokenizer(context_length)
     image_transforms = transforms.get_image_transform(image_size)
 
-    class_list, prompt_list, text_features = utils.load_text_feature(text_json_path)
+    ID_list, class_list, prompt_list, text_features = utils.load_text_feature(text_json_path)
     text_features = text_features.cuda()
 
     categories = list(class_dict.keys())
@@ -138,12 +141,36 @@ def main(
                 windows = [features[i] for i in idxs]
                 avr = torch.stack([w.mean(dim=0) for w in windows])
                 scores = (avr @ text_features.T)[0]
-                top_idxs = scores.topk(top_k, largest=True)[1].cpu().numpy()
+                
+                ###
+                # scores를 정렬
+                sorted_indices = torch.argsort(scores, descending=True)
+                
+                # ID 기준 중복 제거하며 top_k 선택
+                selected_indices = []
+                seen_ids = set()
+                
+                for idx in sorted_indices:
+                    idx = idx.item() # Tensor 안의 스칼라를 꺼내서 int type으로 바꿈
+                    cur_id = ID_list[idx]  # 순서 보존된 ID_list에서 가져옴
+                    
+                    if cur_id == 0:
+                        selected_indices.append(idx)
+                    else:
+                        if cur_id not in seen_ids:
+                            seen_ids.add(cur_id)
+                            selected_indices.append(idx)
+
+                    if len(selected_indices) >= top_k:
+                        break
+
+                top_idxs = selected_indices 
+
+                ###
                 top_classes = class_list[top_idxs]
                 top_prompts = prompt_list[top_idxs]
                 top_score = scores[top_idxs]
                 
-                # 중복해서 1 들어가도록 수정해야함.
                 counts_topk = np.bincount(list(top_classes), minlength = len(class_dict.keys()))
                 predicts = np.where(counts_topk == counts_topk.max())[0] # 인덱스 반환
                 
@@ -173,7 +200,8 @@ def main(
                         alarms,
                         dq_state=dq_state,
                         queue_size=queue_size,
-                        output_path=(output_path, f"{file_name}.mp4")
+                        output_path=(output_path, f"{file_name}.mp4"),
+                        show_prompt=args.prompt
                     )
                     video_maker.add_frame(out_img)
                     
@@ -188,7 +216,7 @@ def main(
                 print(f"Inference time      : {inference_time[-1]:.3f} sec")
                 print(f"Total time          : {total_time[-1]:.3f} sec")
                 print(f"Result              : {sorted(alarms)}")
-                print("==============================")      
+                print("==============================")     
 
         if show_video:
             video_maker.save()
@@ -227,12 +255,15 @@ if __name__ == '__main__':
     # 추가
     parser.add_argument('-a', '--alarm_duration_threshold', type=int, default=2)
     parser.add_argument('-i', '--model_input_fps', type=int, default=2)
-    parser.add_argument('-ss', '--save_speed', type=float, default=2)
+    parser.add_argument('-ss', '--save_speed', type=float, default=1)
     parser.add_argument('-t', '--text_json_path', type=str, default='./data/text_features.json')
 
     parser.add_argument('-c', '--category', required=True)
     parser.add_argument('-d', '--detail', default='', nargs='?')
     parser.add_argument('-s', '--save_video', action='store_true')
+    parser.add_argument('-p', '--prompt', action='store_true')
+    parser.add_argument('--split_size', type=int, default=1)
+    parser.add_argument('--split_k', type=int, default=1)
     args = parser.parse_args()
     class_dict = {0: 'normal', 1: 'falldown', 2: 'fire', 3: 'smoke', 4: 'smoking'}
     main(
@@ -243,5 +274,6 @@ if __name__ == '__main__':
         window_size=3, interval=1, stride=1,
         queue_size=args.queue_size, alarm_duration_threshold=args.alarm_duration_threshold, model_input_fps=args.model_input_fps, save_speed=args.save_speed,
         output_path=os.path.join(args.output_path, f"{args.category}_{args.detail}"),
-        split=(1, 1), show_video=args.save_video
+        split=(args.split_size, args.split_k), show_video=args.save_video,
+        args=args
     )
