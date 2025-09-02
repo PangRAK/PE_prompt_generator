@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 import torch
 from PIL import Image, ImageDraw, ImageFont
+import pdb
 
 def load_text_feature(json_path, target_class=None):
     """
@@ -14,6 +15,7 @@ def load_text_feature(json_path, target_class=None):
     Returns:
         class_list (np.ndarray), prompt_list (np.ndarray), text_features (torch.Tensor)
     """
+    target_class = [int(x) for x in target_class]
     with open(json_path, 'r', encoding='utf-8') as f:
         items = json.load(f)
     if target_class:

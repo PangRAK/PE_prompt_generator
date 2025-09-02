@@ -51,6 +51,7 @@ def main(
         output_path,
         split,
         show_video,
+        classes,
         args
     ):
 
@@ -74,7 +75,10 @@ def main(
     tokenizer = transforms.get_text_tokenizer(context_length)
     image_transforms = transforms.get_image_transform(image_size)
 
-    ID_list, class_list, prompt_list, text_features = utils.load_text_feature(text_json_path)
+    if classes == None:
+        ID_list, class_list, prompt_list, text_features = utils.load_text_feature(text_json_path)
+    else:
+        ID_list, class_list, prompt_list, text_features = utils.load_text_feature(text_json_path, classes)
     text_features = text_features.cuda()
 
     categories = list(class_dict.keys())
@@ -131,6 +135,19 @@ def main(
 
                 # BGR->RGB
                 img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                
+                # h, w, c = img_rgb.shape  # (1080, 1920, 3)
+                # # crop할 영역 크기 (1/4 크기)
+                # crop_h, crop_w = h // 3, w // 3  
+                # # 시작 좌표 (중앙 기준)
+                # start_y = (h - crop_h) // 2
+                # start_x = (w - crop_w) // 2
+                # # 끝 좌표
+                # end_y = start_y + crop_h
+                # end_x = start_x + crop_w
+                # img_rgb = img_rgb[start_y:end_y, start_x:end_x, :]
+                # pdb.set_trace()
+
                 image_input = np.expand_dims(img_rgb, axis=0)
                 t1 = time.time()
 
@@ -245,6 +262,8 @@ def main(
         utils.save_config(config, os.path.join(pred_path, file_name))
         utils.save_model_output(output_dict, os.path.join(pred_path, file_name))
 
+def str2list(v):
+    return v.split(",")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
@@ -262,6 +281,7 @@ if __name__ == '__main__':
     parser.add_argument('-d', '--detail', default='', nargs='?')
     parser.add_argument('-s', '--save_video', action='store_true')
     parser.add_argument('-p', '--prompt', action='store_true')
+    parser.add_argument("--classes", type=str2list, default=None, help="숫자 리스트 입력")
     parser.add_argument('--split_size', type=int, default=1)
     parser.add_argument('--split_k', type=int, default=1)
     args = parser.parse_args()
@@ -275,5 +295,6 @@ if __name__ == '__main__':
         queue_size=args.queue_size, alarm_duration_threshold=args.alarm_duration_threshold, model_input_fps=args.model_input_fps, save_speed=args.save_speed,
         output_path=os.path.join(args.output_path, f"{args.category}_{args.detail}"),
         split=(args.split_size, args.split_k), show_video=args.save_video,
+        classes=args.classes,
         args=args
     )
