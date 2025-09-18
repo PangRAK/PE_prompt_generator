@@ -1,0 +1,3 @@
+results/*
+other_task/*
+!other_task/PE_prompt_generator
