@@ -14,6 +14,13 @@ from huggingface_hub import hf_hub_download
 
 
 def fetch_pe_checkpoint(name: str, path: Optional[str] = None):
+    # The "-splitqkv" variants are structural-only (same weights, just
+    # q/k/v_proj kept separate); they reuse the base config's checkpoint
+    # and are converted on the fly in load_ckpt. There is no separate HF
+    # release for them.
+    if path is None and name.endswith("-splitqkv"):
+        base = name[: -len("-splitqkv")]
+        path = f"hf://facebook/{base}:{base}.pt"
     path = path or f"hf://facebook/{name}:{name}.pt"
 
     if path.startswith("hf://"):
@@ -148,6 +155,33 @@ PE_VISION_CONFIG["PE-Core-B16-224"] = PEConfig(
     use_cls_token=True,
 )
 PE_TEXT_CONFIG["PE-Core-B16-224"] = PE_TEXT_CONFIG["PE-Core-L14-336"]
+
+
+PE_VISION_CONFIG["PE-Core-S16-384"] = PEConfig(
+    image_size=384,
+    patch_size=16,
+    width=384,
+    layers=12,
+    heads=6,
+    mlp_ratio=4.0,
+    pool_type="attn",
+    output_dim=512,
+    use_cls_token=True,
+)
+PE_TEXT_CONFIG["PE-Core-S16-384"] = PETextConfig(
+    context_length=32,
+    width=512,
+    heads=8,
+    layers=12,
+    output_dim=512,
+)
+
+
+PE_VISION_CONFIG["PE-Core-S16-384-splitqkv"] = replace(
+    PE_VISION_CONFIG["PE-Core-S16-384"],
+    split_qkv=True,
+)
+PE_TEXT_CONFIG["PE-Core-S16-384-splitqkv"] = PE_TEXT_CONFIG["PE-Core-S16-384"]
 
 
 

@@ -60,7 +60,7 @@ def main(
         model_path=None,
         device='cuda',
         tile_config=None,
-        model_name='PE-Core-L14-336',
+        model_name='PE-Core-L14-336', # model_name='PE-Core-L14-336', 'PE-Core-G14-448'
         temporal_size=1,
         img_size=[None, None],
     )
@@ -135,19 +135,6 @@ def main(
 
                 # BGR->RGB
                 img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                
-                # h, w, c = img_rgb.shape  # (1080, 1920, 3)
-                # # crop할 영역 크기 (1/4 크기)
-                # crop_h, crop_w = h // 3, w // 3  
-                # # 시작 좌표 (중앙 기준)
-                # start_y = (h - crop_h) // 2
-                # start_x = (w - crop_w) // 2
-                # # 끝 좌표
-                # end_y = start_y + crop_h
-                # end_x = start_x + crop_w
-                # img_rgb = img_rgb[start_y:end_y, start_x:end_x, :]
-                # pdb.set_trace()
-
                 image_input = np.expand_dims(img_rgb, axis=0)
                 t1 = time.time()
 
@@ -187,7 +174,7 @@ def main(
                 top_classes = class_list[top_idxs]
                 top_prompts = prompt_list[top_idxs]
                 top_score = scores[top_idxs]
-                
+
                 counts_topk = np.bincount(list(top_classes), minlength = len(class_dict.keys()))
                 predicts = np.where(counts_topk == counts_topk.max())[0] # 인덱스 반환
                 
@@ -275,7 +262,7 @@ if __name__ == '__main__':
     parser.add_argument('-a', '--alarm_duration_threshold', type=int, default=2)
     parser.add_argument('-i', '--model_input_fps', type=int, default=2)
     parser.add_argument('-ss', '--save_speed', type=float, default=1)
-    parser.add_argument('-t', '--text_json_path', type=str, default='./data/text_features.json')
+    parser.add_argument('-t', '--text_json_path', type=str, default='/workspace/sangrak/perception_models/data/text_features.json')
 
     parser.add_argument('-c', '--category', required=True)
     parser.add_argument('-d', '--detail', default='', nargs='?')

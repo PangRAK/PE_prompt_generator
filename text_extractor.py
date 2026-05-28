@@ -28,11 +28,17 @@ def main():
         default=1000,
         help="number of prompts to process per batch"
     )
+    parser.add_argument(
+        "--model_name", "-m",
+        default="PE-Core-L14-336",
+        help="CLIP model name (e.g. PE-Core-S16-384, PE-Core-B16-224, PE-Core-L14-336, PE-Core-G14-448)"
+    )
     args = parser.parse_args()
 
     csv_path = args.csv_path
     output_json = args.output_json
     batch_size = args.batch_size
+    model_name = args.model_name
 
     # device setup
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -45,8 +51,8 @@ def main():
     IDs = df['ID'].tolist()
 
     # initialize model and tokenizer
-    print("loading CLIP model and tokenizer...")
-    model = pe.CLIP.from_config("PE-Core-L14-336", pretrained=True).to(device)
+    print(f"loading CLIP model ({model_name}) and tokenizer...")
+    model = pe.CLIP.from_config(model_name, pretrained=True).to(device)
     tokenizer = transforms.get_text_tokenizer(model.context_length)
 
     # prepare for batched extraction
@@ -76,7 +82,7 @@ def main():
         for cls, prompt, feat, ID in zip(batch_classes, batch_prompts, text_features.cpu().tolist(), batch_IDs):
             data_list.append({
                 "class": cls,
-                "prompt": prompt,
+                "prompt": None,
                 "ID": ID,
                 "feature": feat
             })
@@ -97,5 +103,6 @@ if __name__ == "__main__":
     
 # python /workspace/cheeun/bce5180/repo/perception_models/text_extractor.py \
 #  --csv_path /workspace/cheeun/bce5180/repo/perception_models/data/prompts_all_v3_7.csv \
-#  --output_json ./data/prompts_all_v3_7.json \
-#  --batch_size 1000
+#  --output_json ./data/text_features.json \
+#  --batch_size 1000 \
+#  --model_name PE-Core-L14-336

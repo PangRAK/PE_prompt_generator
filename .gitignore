@@ -9,7 +9,6 @@ torchinductor_*/*
 tmp*/*
 apps/plm/dummy_datasets
 results/*
-other_task/*
 encrypted/*
-
-pe_adaptor.py
+**/runs/
+model/*

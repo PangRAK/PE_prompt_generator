@@ -26,6 +26,46 @@ from core.vision_encoder.config import PEConfig, PETextConfig, PE_VISION_CONFIG,
 logger = getLogger()
 
 
+def _split_packed_qkv_state_dict(
+    model: nn.Module, state_dict: Dict[str, torch.Tensor]
+) -> Tuple[Dict[str, torch.Tensor], int]:
+    """Convert packed `in_proj_weight` / `in_proj_bias` tensors in
+    `state_dict` into the split `q_proj` / `k_proj` / `v_proj` form that
+    `model` expects.
+
+    Only entries whose parent module is configured with `split_qkv=True`
+    are converted; others are passed through. Conversion is detected by
+    looking for `<parent>.q_proj.weight` in the model's own state_dict
+    keys, which exists iff that SelfAttention was built with split_qkv.
+
+    Returns (new_state_dict, num_converted_blocks). The original dict is
+    not mutated.
+    """
+    model_keys = set(model.state_dict().keys())
+    new_sd = dict(state_dict)
+    n_conv = 0
+    for k in list(new_sd.keys()):
+        if not k.endswith(".in_proj_weight"):
+            continue
+        parent = k[: -len(".in_proj_weight")]
+        if f"{parent}.q_proj.weight" not in model_keys:
+            continue
+        w = new_sd.pop(k)
+        qw, kw, vw = w.chunk(3, dim=0)
+        new_sd[f"{parent}.q_proj.weight"] = qw.contiguous()
+        new_sd[f"{parent}.k_proj.weight"] = kw.contiguous()
+        new_sd[f"{parent}.v_proj.weight"] = vw.contiguous()
+        b_key = f"{parent}.in_proj_bias"
+        if b_key in new_sd:
+            b = new_sd.pop(b_key)
+            qb, kb, vb = b.chunk(3, dim=0)
+            new_sd[f"{parent}.q_proj.bias"] = qb.contiguous()
+            new_sd[f"{parent}.k_proj.bias"] = kb.contiguous()
+            new_sd[f"{parent}.v_proj.bias"] = vb.contiguous()
+        n_conv += 1
+    return new_sd, n_conv
+
+
 class LayerScale(nn.Module):
     def __init__(self, dim, init_values=1e-5, inplace=False):
         super().__init__()
@@ -449,6 +489,13 @@ class VisionTransformer(nn.Module):
         if any(k.startswith("visual.") for k in _sd):
             _sd = {k.replace("visual.", ""): v for k, v in _sd.items() if "visual" in k}
 
+        _sd, n_split = _split_packed_qkv_state_dict(self, _sd)
+        if n_split:
+            print(
+                f"[info] split {n_split} packed in_proj_weight tensor(s) "
+                f"-> q/k/v_proj for split_qkv=True attention blocks"
+            )
+
         m, u = self.load_state_dict(_sd, strict=False)
 
         if verbose or (m or u):
@@ -664,8 +711,15 @@ class TextTransformer(nn.Module):
 
         _sd = {k.replace("module.", ""): v for k, v in _sd.items()}
 
+        _sd, n_split = _split_packed_qkv_state_dict(self, _sd)
+        if n_split:
+            print(
+                f"[info] split {n_split} packed in_proj_weight tensor(s) "
+                f"-> q/k/v_proj for split_qkv=True attention blocks"
+            )
+
         m, u = self.load_state_dict(_sd, strict=False)
-        
+
         logger.info(f"Missing keys for loading model: {m}")
         logger.info(f"Unexpected keys for loading model: {u}")
         print(f"Missing keys for loading model: {m}")
